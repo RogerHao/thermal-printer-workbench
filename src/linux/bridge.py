@@ -16,10 +16,10 @@ from collections.abc import Callable
 from typing import Any
 
 from bluez import address, controller, observed_name, own_target
+from native import connect_socket
 
 MAX_WRITE = 65535
 MAX_LINE = MAX_WRITE * 2 + 256
-CONNECT_SECONDS = 20
 WRITE_SECONDS = 8
 
 
@@ -127,16 +127,8 @@ def main() -> int:
         name = observed_name(adapter_path, args.address)
         supported(name)
         with own_target(args.address):
-            with socket.socket(
-                getattr(socket, "AF_BLUETOOTH"),
-                socket.SOCK_STREAM,
-                getattr(socket, "BTPROTO_RFCOMM"),
-            ) as link:
-                link.settimeout(CONNECT_SECONDS)
-                link.bind((local, 0))
-                # Exactly one connection attempt; no channel probing or retries.
-                link.connect((args.address, args.channel))
-                link.setblocking(False)
+            # Managed Python need not include Bluetooth address parsing.
+            with connect_socket(local, args.address, args.channel) as link:
                 emit({"event": "ready", "name": name, "channel": args.channel})
                 relay(link)
         emit({"event": "closed"})

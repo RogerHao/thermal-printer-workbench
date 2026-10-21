@@ -7,7 +7,7 @@ export UV=${UV:-uv}
 scripts/jetson/build
 export WORKBENCH_FONT_SANS=${WORKBENCH_FONT_SANS:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}
 export WORKBENCH_FONT_SERIF=${WORKBENCH_FONT_SERIF:-/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}
-REQUIRE_LZO=1 "$UV" run --frozen pytest -q -rs
+REQUIRE_LZO=1 REQUIRE_NATIVE_RFCOMM=1 "$UV" run --frozen pytest -q -rs
 "$UV" run --frozen mypy src/thermal_printer src/linux scripts/*.py scripts/jetson/*.py
 "$UV" run --frozen ruff check src tests scripts
 "$UV" run --frozen black --check src tests scripts

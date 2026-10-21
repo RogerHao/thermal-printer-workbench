@@ -7,7 +7,7 @@ if [ "$(uname -s)" != Linux ]; then
   printf '%s\n' 'This launcher requires Linux.' >&2
   exit 1
 fi
-if [ ! -x .local/bin/bluetooth-bridge ] || [ ! -x .local/bin/lzo-compress ]; then
+if [ ! -x .local/bin/bluetooth-bridge ] || [ ! -x .local/bin/lzo-compress ] || [ ! -x .local/bin/rfcomm-connect ]; then
   printf '%s\n' 'Run scripts/jetson/build first.' >&2
   exit 1
 fi

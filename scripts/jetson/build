@@ -19,6 +19,8 @@ trap 'rm -rf "$BUILD"' EXIT HUP INT TERM
 # Explicit overrides also allow unpacking liblzo2-dev under ignored .local/.
 ${CC:-cc} -Wall -Wextra -Werror "$ROOT/src/macos/LzoCompress.c" \
   ${LZO_CFLAGS:-} ${LZO_LIBS:--llzo2} -o "$BUILD/lzo-compress"
+${CC:-cc} -Wall -Wextra -Werror "$ROOT/src/linux/RfcommConnect.c" \
+  ${BLUEZ_CFLAGS:-} -o "$BUILD/rfcomm-connect"
 for pair in bridge:bluetooth-bridge scan:bluetooth-scan; do
   module=${pair%:*}
   binary=${pair#*:}
@@ -31,7 +33,7 @@ exec "\$ROOT/.venv/bin/python" "\$ROOT/src/linux/$module.py" "\$@"
 EOF
   chmod +x "$BUILD/$binary"
 done
-for binary in bluetooth-bridge bluetooth-scan lzo-compress; do
+for binary in bluetooth-bridge bluetooth-scan lzo-compress rfcomm-connect; do
   mv "$BUILD/$binary" "$OUT/$binary"
 done
 printf '%s\n' 'Built Linux JSONL adapters and verified LZO encoder; no radio access.'

@@ -23,8 +23,17 @@ model/name checks still apply. An unknown device must first be discovered during
 an exclusive test window. No pairing, trust, power, network or service settings
 are changed by these adapters.
 
-RFCOMM uses Python's standard-library `AF_BLUETOOTH` / `BTPROTO_RFCOMM` socket,
-bound to the selected local controller. The workbench still requests channel 1.
+The managed Python 3.13 build on the inspected target lacks Bluetooth address
+support in `_socket`, although the kernel supports RFCOMM. A small native C
+helper creates, binds and connects the Linux `AF_BLUETOOTH` / `BTPROTO_RFCOMM`
+socket, then passes its descriptor through a private Unix socket with
+`SCM_RIGHTS`. Python 3.13 owns subsequent byte I/O through its standard library;
+no protocol/rendering code runs under the older system Python. The helper exits
+after handing off the descriptor and receives a parent-death signal if its
+owning bridge is killed while connecting.
+
+The socket is bound to the selected local controller. The workbench still
+requests channel 1.
 Connection is attempted once, with a 20-second deadline. A write is acknowledged
 only after every byte has been handed to the socket, within eight seconds.
 Partial writes continue only with the unsent suffix; a failed or uncertain
@@ -34,7 +43,9 @@ acceptance is transport evidence, not paper output.
 The Linux bridge has a per-target lock shared across clones for the current
 Unix user. It does not arbitrate other users, other hosts or vendor apps. The
 scanner runs one bounded Classic BR/EDR inquiry owned by one `bluetoothctl`
-client, then reads supported cached device names. It requires confirmation that
+client, then reads supported cached device names. The native launcher gives
+that client a parent-death signal, including when the web API kills an overdue
+scanner. It requires confirmation that
 its inquiry started; cached results are not a presence check. Its D-Bus discovery
 session is released when that client exits. The existing shared web API does not
 surface scanner stderr/errors; inspect the standalone scanner's JSONL and exit
@@ -43,9 +54,11 @@ code when troubleshooting. Changing that shared API behavior requires review.
 ## Environment and build
 
 Required: Linux with Classic Bluetooth/BlueZ, `bluetoothctl`, `busctl`, a compiler,
-LZO headers/library, uv and a managed Python 3.13. Development checks also use
+BlueZ development headers, LZO headers/library, uv and a managed Python 3.13.
+Development checks also use
 Node/npm. Do not replace the board's system Python or borrow the telephone
-runtime's virtualenv. On Ubuntu, the relevant packages are `bluez`, `liblzo2-dev`,
+runtime's virtualenv. On Ubuntu, the relevant packages are `bluez`,
+`libbluetooth-dev`, `liblzo2-dev`,
 `fonts-noto-cjk`, `build-essential` and `fontconfig`. Review missing packages before
 installing them; the scripts never run sudo or apt automatically.
 
@@ -73,6 +86,7 @@ are unpacked under ignored `.local/` instead of installed system-wide, supply
 ```sh
 export LZO_CFLAGS="-I$PWD/.local/lzo/sysroot/usr/include"
 export LZO_LIBS="-l:liblzo2.so.2"
+export BLUEZ_CFLAGS="-I$PWD/.local/lzo/sysroot/usr/include"
 scripts/jetson/build
 ```
 
@@ -140,16 +154,17 @@ thermal printer. The local API is not a network printer service.
 
 Read-only target inspection on 2026-10-21 observed:
 
-| Layer    | Observation                                                         | Limit                                                              |
-| -------- | ------------------------------------------------------------------- | ------------------------------------------------------------------ |
-| Board    | Jetson Orin Nano Engineering Reference Developer Kit Super; aarch64 | Not the original Jetson Nano                                       |
-| OS       | Ubuntu 22.04.5 LTS; kernel 5.15.148-tegra                           | Applies to this inspected target                                   |
-| Python   | System 3.10.12; managed 3.13.11 installed separately                | System interpreter unchanged                                       |
-| BlueZ    | 5.64; controller powered with BR/EDR and LE support                 | No inquiry/pair/connect performed                                  |
-| RFCOMM   | System Python created and closed an unconnected RFCOMM socket       | Managed interpreter checked separately below; no remote connection |
-| LZO/font | Runtime LZO present; Noto CJK fonts installed                       | LZO development headers unpacked into ignored local storage        |
+| Layer    | Observation                                                              | Limit                                                                 |
+| -------- | ------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| Board    | Jetson Orin Nano Engineering Reference Developer Kit Super; aarch64      | Not the original Jetson Nano                                          |
+| OS       | Ubuntu 22.04.5 LTS; kernel 5.15.148-tegra                                | Applies to this inspected target                                      |
+| Python   | System 3.10.12; managed 3.13.11 installed separately                     | System interpreter unchanged                                          |
+| BlueZ    | 5.64; controller powered with BR/EDR and LE support                      | No inquiry/pair/connect performed                                     |
+| RFCOMM   | Native helper handed an unconnected RFCOMM socket to managed Python 3.13 | No device connection; managed Python lacks Bluetooth address support  |
+| LZO/font | Runtime LZO present; Noto CJK fonts installed                            | LZO and BlueZ development headers unpacked into ignored local storage |
 
-Offline test coverage includes real JSONL subprocess I/O over a synthetic Unix
+Offline test coverage includes native C descriptor passing, an unconnected
+RFCOMM socket probe under managed Python, real JSONL subprocess I/O over a synthetic Unix
 socket, partial-write backpressure and disconnect, write timeout without replay,
 invalid commands, controller selection, name/profile rejection, per-target lock
 release, scanner lifecycle and the receipt client's real API prepare/submit/

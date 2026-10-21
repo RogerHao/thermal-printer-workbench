@@ -5,11 +5,13 @@ from __future__ import annotations
 
 import json
 import re
+import signal
 import subprocess
 import tempfile
 import time
 
 from bluez import controller, object_paths, observed_name
+from native import HELPER
 
 from thermal_printer.devices import model_for
 
@@ -21,7 +23,7 @@ def discover(seconds: float = 12) -> list[dict[str, str]]:
     with (
         tempfile.TemporaryFile(mode="w+t") as transcript,
         subprocess.Popen(
-            ["bluetoothctl"],
+            [str(HELPER), "--inquiry"],
             stdin=subprocess.PIPE,
             stdout=transcript,
             stderr=subprocess.DEVNULL,
@@ -73,6 +75,13 @@ def discover(seconds: float = 12) -> list[dict[str, str]]:
 
 
 def main() -> int:
+    # Unwind on graceful termination. The native parent-death signal also
+    # covers the web API's SIGKILL of an overdue scanner.
+    def interrupted(number: int, _frame: object) -> None:
+        raise SystemExit(128 + number)
+
+    signal.signal(signal.SIGTERM, interrupted)
+    signal.signal(signal.SIGINT, interrupted)
     try:
         for event in discover():
             print(json.dumps(event), flush=True)

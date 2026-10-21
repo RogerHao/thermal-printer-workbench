@@ -255,3 +255,36 @@ def test_scanner_filters_cached_unsupported_names_and_releases_client(
     ]
     assert inquiry.stdin.getvalue() == f"select {TARGET}\nscan bredr\nscan off\nquit\n"
     assert inquiry.returncode == 0
+
+
+def test_scanner_terminates_client_on_interruption(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class InterruptedInquiry:
+        returncode = None
+        stdin = io.StringIO()
+        terminated = False
+
+        def __enter__(self) -> InterruptedInquiry:
+            return self
+
+        def __exit__(self, *args: Any) -> None:
+            pass
+
+        def wait(self, timeout: float) -> None:
+            if not self.terminated:
+                raise KeyboardInterrupt
+            self.returncode = -15
+
+        def poll(self) -> int | None:
+            return self.returncode
+
+        def terminate(self) -> None:
+            self.terminated = True
+
+    process = InterruptedInquiry()
+    monkeypatch.setattr(scan, "controller", lambda: ("/org/bluez/hci3", TARGET))
+    monkeypatch.setattr(scan.subprocess, "Popen", lambda *a, **k: process)
+    with pytest.raises(KeyboardInterrupt):
+        scan.discover()
+    assert process.terminated and process.returncode == -15
