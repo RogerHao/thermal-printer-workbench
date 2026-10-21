@@ -1,0 +1,25 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$ROOT"
+if [ "$(uname -s)" != Linux ]; then
+  printf '%s\n' 'This launcher requires Linux.' >&2
+  exit 1
+fi
+if [ ! -x .local/bin/bluetooth-bridge ] || [ ! -x .local/bin/lzo-compress ]; then
+  printf '%s\n' 'Run scripts/jetson/build first.' >&2
+  exit 1
+fi
+export WORKBENCH_DATA_DIR=${WORKBENCH_DATA_DIR:-"$ROOT/.local/jetson-workbench"}
+export WORKBENCH_FONT_SANS=${WORKBENCH_FONT_SANS:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}
+export WORKBENCH_FONT_SERIF=${WORKBENCH_FONT_SERIF:-/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}
+for font in "$WORKBENCH_FONT_SANS" "$WORKBENCH_FONT_SERIF"; do
+  if [ ! -f "$font" ]; then
+    printf '%s\n' 'Install fonts-noto-cjk or configure WORKBENCH_FONT_SANS/SERIF.' >&2
+    exit 1
+  fi
+done
+umask 077
+exec "$ROOT/.venv/bin/python" -m uvicorn thermal_printer.web:app --app-dir src \
+  --host 127.0.0.1 --port "${PRINTER_PORT:-8767}"

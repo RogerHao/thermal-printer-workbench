@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$ROOT"
+if [ "$(uname -s)" != Linux ]; then
+  printf '%s\n' 'This launcher requires Linux; use scripts/printer-web on macOS.' >&2
+  exit 1
+fi
+UV=${UV:-uv}
+command -v "$UV" >/dev/null
+# A project-owned interpreter/venv never replaces system Python.
+"$UV" sync --frozen --python 3.13
+OUT="$ROOT/.local/bin"
+mkdir -p "$OUT"
+BUILD=$(mktemp -d "$OUT/build.XXXXXX")
+trap 'rm -rf "$BUILD"' EXIT HUP INT TERM
+# The existing C source is platform-neutral; do not fork its LZO implementation.
+# Explicit overrides also allow unpacking liblzo2-dev under ignored .local/.
+${CC:-cc} -Wall -Wextra -Werror "$ROOT/src/macos/LzoCompress.c" \
+  ${LZO_CFLAGS:-} ${LZO_LIBS:--llzo2} -o "$BUILD/lzo-compress"
+for pair in bridge:bluetooth-bridge scan:bluetooth-scan; do
+  module=${pair%:*}
+  binary=${pair#*:}
+  cat > "$BUILD/$binary" <<EOF
+#!/bin/sh
+# Generated local launcher; never commit it.
+ROOT=\$(CDPATH= cd -- "\$(dirname -- "\$0")/../.." && pwd)
+export PYTHONPATH="\$ROOT/src\${PYTHONPATH:+:\$PYTHONPATH}"
+exec "\$ROOT/.venv/bin/python" "\$ROOT/src/linux/$module.py" "\$@"
+EOF
+  chmod +x "$BUILD/$binary"
+done
+for binary in bluetooth-bridge bluetooth-scan lzo-compress; do
+  mv "$BUILD/$binary" "$OUT/$binary"
+done
+printf '%s\n' 'Built Linux JSONL adapters and verified LZO encoder; no radio access.'

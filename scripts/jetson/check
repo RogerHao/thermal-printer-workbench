@@ -1,0 +1,18 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$ROOT"
+export UV=${UV:-uv}
+scripts/jetson/build
+export WORKBENCH_FONT_SANS=${WORKBENCH_FONT_SANS:-/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc}
+export WORKBENCH_FONT_SERIF=${WORKBENCH_FONT_SERIF:-/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc}
+REQUIRE_LZO=1 "$UV" run --frozen pytest -q -rs
+"$UV" run --frozen mypy src/thermal_printer src/linux scripts/*.py scripts/jetson/*.py
+"$UV" run --frozen ruff check src tests scripts
+"$UV" run --frozen black --check src tests scripts
+node --check web/app.js
+node --check web/ui.js
+npm ci --ignore-scripts --no-audit --no-fund
+npm run format:check
+"$UV" run --frozen python scripts/check-release.py
