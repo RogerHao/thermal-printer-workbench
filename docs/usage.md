@@ -67,6 +67,10 @@ are never dilated. Existing defaults do not promise uniform photographic graysca
 - Stopping a job prevents subsequent blocks and automatic feed where possible.
   Already buffered data may still print. A connection/query may finish its bounded
   wait before cancellation takes effect.
+- L2 can delay status replies during longer prints. The automatic final-feed path
+  waits up to 30 seconds per status reply without resending image or feed data.
+  Stop remains active during that wait. A 1200-row sparse print has physical
+  acceptance; the 4096-row software limit is not a tested continuous-print rating.
 - Failed or interrupted jobs are not retried automatically. Inspect the paper,
   restore power/paper/cover conditions and check the connection before deciding
   whether a manual retry is appropriate.

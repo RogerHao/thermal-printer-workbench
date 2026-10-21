@@ -51,8 +51,10 @@ quality settings, cancellation and recovery.
 | Paperang P2 | Exact name `Paperang_P2`                       | 576 dots | Density 95; original strokes                                                         |
 | Poooli L2   | Standard `Poooli_L2-*`; tested firmware 1.0.12 | 640 dots | Density 95; speed 30; no artificial block delay; light enhancement for text/line art |
 
-Both profiles have physical text/image and final-feed acceptance from the
-original implementation. These observations are limited to the tested devices;
+Both profiles have release-candidate physical text/image, 1200-row final-feed,
+paper/cover/power recovery and Stop/restart acceptance; see the
+[candidate acceptance report](docs/acceptance/v0.1.0-macos.md).
+These observations are limited to the tested devices;
 model names alone do not establish compatibility with other hardware revisions.
 P2S, L2 Pro and the 576-dot HPRT L2 branch are not supported.
 

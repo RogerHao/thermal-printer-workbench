@@ -19,6 +19,11 @@ These are summarized observations, not a claim that this release candidate has
 been freshly accepted on every supported environment. No private raw evidence is
 included in the public source tree.
 
+The [release-candidate acceptance report](acceptance/v0.1.0-macos.md) records
+fresh-clone checks, actual paper/cover/power faults, recovery, 1200-row prints and
+Stop/restart observations against the initial and fixed runtime commits. It also
+documents the L2 final-feed timeout discovered and fixed during acceptance.
+
 ## Automated checks
 
 `scripts/check` runs the full suite with a compiled LZO helper required. Tests
@@ -29,12 +34,13 @@ Bluetooth radio or physical fault behavior. CI never accesses a printer.
 
 ## Before public v0.1.0 publication
 
-- [ ] Install from a fresh clone on another Mac/user environment; verify Bluetooth permission flow.
-- [ ] Smoke-test candidate text/image output and final feed on P2 and L2.
-- [ ] Exercise paper-out, cover-open, power-off/disconnect and manual recovery.
-- [ ] Stop a job and restart the service; verify that no extra print is replayed.
-- [ ] Exercise a representative longer print and document the tested size.
-- [ ] Review source/history, licenses, links, English UI and privacy exclusions.
+- [x] Install and build from a fresh clone on the existing macOS host without copying runtime state.
+- [ ] Verify installation and first Bluetooth permission flow on another Mac/user environment.
+- [x] Smoke-test candidate text/image output and final feed on P2 and L2.
+- [x] Exercise paper-out, cover-open, power-off/disconnect and manual recovery.
+- [x] Stop a job and restart the service; verify that no extra print is replayed.
+- [x] Exercise a representative longer print and document the tested size (1200 rows).
+- [x] Review source/history, licenses, links, English UI and privacy exclusions.
 - [ ] Verify CI on the exact proposed release commit.
 - [ ] Obtain explicit approval before making the repository public or publishing a tag/release.
 
