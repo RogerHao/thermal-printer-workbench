@@ -1,0 +1,39 @@
+[project]
+name = "thermal-printer-workbench"
+version = "0.1.0"
+description = "Local macOS printing for Paperang P2 and Poooli L2"
+readme = "README.md"
+license = "GPL-3.0-or-later"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "pillow>=11",
+    "python-multipart>=0.0.18",
+    "uvicorn>=0.30",
+]
+
+[tool.uv]
+package = false
+
+[tool.mypy]
+strict = true
+mypy_path = "src"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+
+[dependency-groups]
+dev = [
+    "black>=26.10.1",
+    "httpx>=0.28.1",
+    "mypy>=2.4.0",
+    "pytest>=9.1.1",
+    "ruff>=0.17.1",
+]

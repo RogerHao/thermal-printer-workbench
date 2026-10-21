@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Thermal Printer Workbench</title>
+    <link rel="stylesheet" href="/preview.css" />
+    <link rel="stylesheet" href="/style.css" />
+    <script type="module" src="/app.js"></script>
+  </head>
+  <body>
+    <div class="workspace">
+      <header class="topbar">
+        <div class="identity">
+          <span class="paper-mark" aria-hidden="true"></span>
+          <div>
+            <h1>Print Workbench</h1>
+            <p>P2 / L2 local printing</p>
+          </div>
+        </div>
+        <div class="device">
+          <label class="sr-only" for="printer-model">Printer model</label>
+          <select id="printer-model" aria-label="Printer model" disabled>
+            <option value="p2">Paperang P2</option>
+            <option value="l2">Poooli L2</option>
+          </select>
+          <span id="device-dot" class="dot"></span>
+          <div>
+            <strong id="device-name">P2</strong
+            ><span id="device-status">Not checked</span>
+          </div>
+          <button id="check" class="quiet">Check connection</button>
+        </div>
+      </header>
+      <div
+        id="notice"
+        class="notice"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+      <main>
+        <section class="editor" aria-label="Print editor">
+          <div class="section-heading">
+            <h2>Create a print</h2>
+            <span>Stored on this computer</span>
+          </div>
+          <div class="tabs" role="tablist" aria-label="Content type">
+            <button
+              id="text-tab"
+              role="tab"
+              aria-selected="true"
+              aria-controls="text-panel"
+            >
+              Text</button
+            ><button
+              id="image-tab"
+              role="tab"
+              aria-selected="false"
+              aria-controls="image-panel"
+            >
+              Image
+            </button>
+          </div>
+          <div id="text-panel" role="tabpanel" aria-labelledby="text-tab">
+            <label class="sr-only" for="text">Print content</label
+            ><textarea
+              id="text"
+              maxlength="8000"
+              placeholder="Write something to print..."
+              spellcheck="false"
+            ></textarea>
+            <div class="text-meta">
+              <span>English and CJK text supported</span
+              ><span id="count">0 characters</span>
+            </div>
+            <div class="options">
+              <label
+                >Size<select id="size">
+                  <option value="24">Small</option>
+                  <option value="32" selected>Standard</option>
+                  <option value="40">Large</option>
+                </select></label
+              ><label
+                >Font<select id="font">
+                  <option value="sans">Sans serif</option>
+                  <option value="serif">Serif</option>
+                </select></label
+              ><label
+                >Alignment<select id="align">
+                  <option value="left">Left</option>
+                  <option value="center">Center</option>
+                </select></label
+              >
+            </div>
+          </div>
+          <div
+            id="image-panel"
+            role="tabpanel"
+            aria-labelledby="image-tab"
+            hidden
+          >
+            <label id="dropzone" class="dropzone" for="file"
+              ><svg
+                width="42"
+                height="42"
+                viewBox="0 0 42 42"
+                aria-hidden="true"
+              >
+                <rect
+                  x="5"
+                  y="5"
+                  width="32"
+                  height="32"
+                  rx="4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <circle
+                  cx="14"
+                  cy="14"
+                  r="3"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                />
+                <path
+                  d="m7 32 10-11 6 6 7-10 6 7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.5"
+                /></svg
+              ><strong id="file-label">Choose an image or drop it here</strong
+              ><span>JPG, PNG, WebP / up to 20 MB</span
+              ><input
+                id="file"
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+            /></label>
+            <div class="options">
+              <label
+                >Processing<select id="image-mode">
+                  <option value="dither">Photo / Dithered</option>
+                  <option value="clustered">
+                    Photo / Clustered (experimental)
+                  </option>
+                  <option value="threshold">Line art / Threshold</option>
+                </select></label
+              ><label
+                >Rotation<select id="rotate">
+                  <option value="0">Original</option>
+                  <option value="90">90° clockwise</option>
+                  <option value="180">180°</option>
+                  <option value="270">90° counterclockwise</option>
+                </select></label
+              >
+            </div>
+            <div class="options">
+              <label
+                >Image size<select id="image-scale">
+                  <option value="fit">Fit to paper</option>
+                  <option id="native-option" value="native">
+                    Native pixels (up to 576 wide)
+                  </option>
+                </select></label
+              >
+            </div>
+            <label class="slider-label" for="contrast"
+              >Contrast <output id="contrast-label">1.15</output
+              ><input
+                id="contrast"
+                type="range"
+                min="0.5"
+                max="2"
+                step="0.05"
+                value="1.15"
+            /></label>
+            <label
+              id="threshold-control"
+              class="slider-label"
+              for="threshold"
+              hidden
+              >Threshold <output id="threshold-label">150</output
+              ><input
+                id="threshold"
+                type="range"
+                min="40"
+                max="220"
+                step="1"
+                value="150"
+            /></label>
+          </div>
+          <div class="editor-footer">
+            <button id="refresh" class="quiet">Update preview</button
+            ><span>Updates as you edit</span>
+          </div>
+          <label id="enhance-control" class="enhance-control" hidden>
+            Text and line art
+            <select id="enhance">
+              <option value="light" selected>Light enhancement / Tested</option>
+              <option value="none">Original strokes</option>
+            </select>
+            <span
+              >The preview includes enhancement. Photo modes keep their original
+              tones.</span
+            >
+          </label>
+          <details class="device-settings">
+            <summary>Printer settings</summary>
+            <div class="settings-content">
+              <p id="target-description">No printer selected</p>
+              <button id="scan" class="secondary">Scan for printers</button>
+              <div id="device-results"></div>
+              <p class="muted">
+                Scanning takes about 40 seconds. Turn on the printer and close
+                other apps using it.
+              </p>
+            </div>
+          </details>
+        </section>
+        <section class="preview-section" aria-label="Print preview">
+          <div class="section-heading">
+            <h2>Preview</h2>
+            <a id="download" download="printer-preview.png" hidden
+              >Save image</a
+            >
+          </div>
+          <p id="preview-meta" class="muted">
+            Preview uses the selected printer width
+          </p>
+          <div class="preview-well">
+            <div class="printer-slot" aria-hidden="true"></div>
+            <div class="paper" id="paper">
+              <div id="empty-preview">
+                <span class="empty-line"></span
+                ><span class="empty-line short"></span>
+                <p>Your print will appear here</p>
+              </div>
+              <img
+                id="preview"
+                alt="Monochrome image that will be printed"
+                hidden
+              />
+            </div>
+          </div>
+          <div class="print-controls">
+            <div class="print-settings">
+              <label for="density">Density</label
+              ><select id="density">
+                <option value="55">Light</option>
+                <option value="75">Standard</option>
+                <option value="95" selected>Dark</option></select
+              ><button id="feed" class="quiet">Feed paper</button>
+            </div>
+            <button id="print" class="primary" disabled>Print</button>
+            <div class="job-line">
+              <span id="job-message" aria-live="polite"
+                >Enter content to generate a preview.</span
+              ><button id="cancel" class="cancel" hidden>Stop sending</button>
+            </div>
+            <progress id="progress" max="100" value="0" hidden></progress>
+          </div>
+        </section>
+      </main>
+      <section class="history-section" aria-label="Recent jobs">
+        <div class="section-heading">
+          <h2>Recent jobs</h2>
+          <span>Interrupted jobs are never reprinted automatically</span>
+        </div>
+        <div id="history"><p class="muted">No print history yet.</p></div>
+      </section>
+      <footer>
+        Paperang P2 / Poooli L2 <span>Local connection / Local processing</span>
+      </footer>
+    </div>
+  </body>
+</html>

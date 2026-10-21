@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$ROOT"
+scripts/build-bluetooth --if-needed
+uv sync --frozen --python 3.13
+REQUIRE_LZO=1 uv run --frozen pytest -q -rs
+uv run --frozen mypy src/thermal_printer scripts/*.py
+uv run --frozen ruff check src tests scripts
+uv run --frozen black --check src tests scripts
+node --check web/app.js
+node --check web/ui.js
+npm ci --ignore-scripts --no-audit --no-fund
+npm run format:check
+uv run --frozen python scripts/check-release.py

@@ -1,0 +1,11 @@
+{
+  "name": "thermal-printer-workbench",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "format:check": "prettier --check 'web/**/*.{js,css,html}' '*.md' 'docs/**/*.md' '.github/**/*.{yml,yaml}'"
+  },
+  "devDependencies": { "prettier": "3.6.2" }
+}

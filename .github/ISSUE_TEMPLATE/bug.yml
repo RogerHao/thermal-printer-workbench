@@ -1,0 +1,25 @@
+name: Bug report
+description: Report a reproducible workbench problem.
+body:
+  - type: markdown
+    attributes:
+      value: Do not include device addresses, unique names, personal paths, original photos or raw transport logs.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Generic OS, architecture, printer profile, firmware and installation method.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps and result
+      description: Include expected and actual behavior. Separate UI status from physical paper observations.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Sanitized diagnostics
+      description: Doctor output or a minimal error message with personal information removed.

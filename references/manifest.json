@@ -1,0 +1,88 @@
+{
+  "observed_on": "2026-10-21",
+  "repositories": [
+    {
+      "name": "GhidraMCP",
+      "url": "https://github.com/LaurieWired/GhidraMCP.git",
+      "commit": "1e980252087b2479a21b9ca6d82d5829538651a7",
+      "commit_date": "2026-10-10T12:17:31-07:00",
+      "path": "references/repos/GhidraMCP",
+      "license_files": [
+        "LICENSE"
+      ],
+      "checkout": "shallow-default-branch",
+      "executed": false
+    },
+    {
+      "name": "jadx-headless-mcp",
+      "url": "https://github.com/1013503897/jadx-headless-mcp.git",
+      "commit": "e06a4ae20e5331258520855cabe755015ffb0dbd",
+      "commit_date": "2026-10-20T21:24:11+08:00",
+      "path": "references/repos/jadx-headless-mcp",
+      "license_files": [
+        "LICENSE"
+      ],
+      "checkout": "shallow-default-branch",
+      "executed": false
+    },
+    {
+      "name": "paperang-cli",
+      "url": "https://github.com/wyrtensi/paperang-cli.git",
+      "commit": "73b8f08c80be3ffc956ce9754cc9d2f171855ff1",
+      "commit_date": "2026-07-17T01:29:29+05:00",
+      "path": "references/repos/paperang-cli",
+      "license_files": [
+        "LICENSE"
+      ],
+      "checkout": "shallow-default-branch",
+      "executed": false
+    },
+    {
+      "name": "paperang-p2-lib",
+      "url": "https://github.com/mdj2812/paperang-p2-lib.git",
+      "commit": "656fc8f37ff6f7b0744ef10f8a0ae38d4d594730",
+      "commit_date": "2026-10-04T19:27:47+08:00",
+      "path": "references/repos/paperang-p2-lib",
+      "license_files": [
+        "LICENSE"
+      ],
+      "checkout": "shallow-default-branch",
+      "executed": false
+    },
+    {
+      "name": "poooli",
+      "url": "https://github.com/MiniXC/poooli.git",
+      "commit": "d102d3c02f0f140bc3ae19b60c6f5b3e91028e73",
+      "commit_date": "2022-11-17T22:46:58+01:00",
+      "path": "references/repos/poooli",
+      "license_files": [],
+      "checkout": "shallow-default-branch",
+      "executed": false
+    },
+    {
+      "name": "python-paperang",
+      "url": "https://github.com/tinyprinter/python-paperang.git",
+      "commit": "e164cf53553a40be9f941deabfb57e49da42ab36",
+      "commit_date": "2020-06-26T12:49:13+02:00",
+      "path": "references/repos/python-paperang",
+      "license_files": [
+        "LICENSE"
+      ],
+      "checkout": "shallow-default-branch",
+      "executed": false
+    },
+    {
+      "name": "rea",
+      "url": "https://github.com/morluto/rea.git",
+      "commit": "f5acf82a78a01bc0a4ac14a8857e32f1f57c17ce",
+      "commit_date": "2026-10-22T04:18:25+08:00",
+      "path": "references/repos/rea",
+      "license_files": [
+        "LICENSE",
+        "licenses"
+      ],
+      "checkout": "shallow-default-branch",
+      "executed": false
+    }
+  ]
+}

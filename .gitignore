@@ -1,0 +1,22 @@
+# Runtime data, original inputs and captures must never be committed.
+.local/
+.venv/
+.tools/
+captures/
+apks/
+references/repos/
+.env
+.env.*
+!.env.example
+*.local
+node_modules/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.DS_Store
+*.apk
+*.xapk
+*.btsnoop
+*.pcap
+*.pcapng

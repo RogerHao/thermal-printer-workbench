@@ -1,0 +1,45 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Read-only preflight. Never scans, connects to, or writes to a printer.
+set -u
+failed=0
+quiet=0
+case "${1:-}" in
+  --quiet) quiet=1 ;;
+  "") ;;
+  *) printf '%s\n' 'Usage: scripts/doctor [--quiet]' >&2; exit 2 ;;
+esac
+ok() { if [ "$quiet" = 0 ]; then printf 'OK: %s\n' "$1"; fi; }
+bad() { printf 'FAIL: %s\n' "$1" >&2; failed=1; }
+if [ "$(uname -s)" != Darwin ]; then
+  bad 'v0.1.0 requires macOS. Linux/Jetson transport is not implemented.'
+  exit 1
+fi
+ok "macOS $(sw_vers -productVersion) / $(uname -m)"
+if command -v uv >/dev/null 2>&1; then ok "$(uv --version)";
+else bad 'Install uv: brew install uv'; fi
+if command -v xcrun >/dev/null 2>&1 && xcrun --find swiftc >/dev/null 2>&1 && xcrun --find clang >/dev/null 2>&1; then
+  ok 'Swift and C compilers available'
+else
+  bad 'Install Xcode Command Line Tools: xcode-select --install'
+fi
+prefix=${LZO_PREFIX:-}
+if [ -z "$prefix" ] && command -v brew >/dev/null 2>&1; then
+  prefix=$(brew --prefix lzo 2>/dev/null || true)
+fi
+if [ -n "$prefix" ] && [ -f "$prefix/include/lzo/lzo1x.h" ] && [ -f "$prefix/lib/liblzo2.dylib" ]; then
+  ok 'LZO headers and library available'
+else
+  bad 'Install LZO: brew install lzo; or set LZO_PREFIX to its installation prefix'
+fi
+sans=${WORKBENCH_FONT_SANS:-/System/Library/Fonts/STHeiti Medium.ttc}
+serif=${WORKBENCH_FONT_SERIF:-/System/Library/Fonts/Supplemental/Songti.ttc}
+if [ -r "$sans" ]; then ok 'Sans font available';
+else bad 'Set WORKBENCH_FONT_SANS to a readable, installed TTF/OTF/TTC font'; fi
+if [ -r "$serif" ]; then ok 'Serif font available';
+else bad 'Set WORKBENCH_FONT_SERIF to a readable, installed TTF/OTF/TTC font'; fi
+if [ "$quiet" = 0 ]; then
+  printf '%s\n' 'MANUAL: Enable Bluetooth and allow the launching terminal/app in System Settings > Privacy & Security > Bluetooth.'
+  printf '%s\n' 'MANUAL: Close other apps using the printer. Permission, adapter health and hardware output have not been tested by this command.'
+fi
+exit "$failed"

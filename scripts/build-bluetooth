@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+"$ROOT/scripts/doctor" --quiet
+OUT="$ROOT/.local/bin"
+mkdir -p "$OUT"
+case "${1:-}" in
+  --if-needed)
+    stale=0
+    for pair in 'BluetoothScan.swift:bluetooth-scan' 'BluetoothBridge.swift:bluetooth-bridge' 'LzoCompress.c:lzo-compress'; do
+      source=${pair%:*}; binary=${pair#*:}
+      if [ ! -x "$OUT/$binary" ] || [ "$ROOT/src/macos/$source" -nt "$OUT/$binary" ] || [ "$0" -nt "$OUT/$binary" ]; then stale=1; fi
+    done
+    if [ "$stale" = 0 ]; then exit 0; fi ;;
+  "") ;;
+  *) printf '%s\n' 'Usage: scripts/build-bluetooth [--if-needed]' >&2; exit 2 ;;
+esac
+prefix=${LZO_PREFIX:-$(brew --prefix lzo)}
+build=$(mktemp -d "$OUT/build.XXXXXX")
+trap 'rm -rf "$build"' EXIT HUP INT TERM
+xcrun swiftc "$ROOT/src/macos/BluetoothScan.swift" -o "$build/bluetooth-scan"
+xcrun swiftc "$ROOT/src/macos/BluetoothBridge.swift" -o "$build/bluetooth-bridge"
+xcrun clang -Wall -Wextra -Werror "$ROOT/src/macos/LzoCompress.c" -I"$prefix/include" -L"$prefix/lib" -llzo2 -o "$build/lzo-compress"
+for binary in bluetooth-scan bluetooth-bridge lzo-compress; do mv "$build/$binary" "$OUT/$binary"; done
+printf '%s\n' 'Built Bluetooth scanner, RFCOMM bridge and LZO helper.'

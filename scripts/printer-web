@@ -1,0 +1,7 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+cd "$ROOT"
+scripts/build-bluetooth --if-needed
+exec uv run --frozen --no-dev --python 3.13 uvicorn thermal_printer.web:app --app-dir src --host 127.0.0.1 --port "${PRINTER_PORT:-8766}"
