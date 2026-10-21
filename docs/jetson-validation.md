@@ -1,8 +1,8 @@
 # Jetson software validation — 2026-10-21
 
 Base: `7994d55f822000f226b98b15dfe7da465301122c`.
-Validated code: `400d53a9e6f9941b8453abf05d62153bbc5d8c1e`.
-Source tree: `237d9ad8f88948a0ee6a669b795537e34cddf5fe`.
+Validated code: `498f6fb8aa31e475205c05841e2dbe3bd70850b1`.
+Source tree: `2e216df7d0279d8c028c614c21b8a73e1dd43bde`.
 Later documentation and test-fixture commits leave the production adapter code
 unchanged.
 
