@@ -41,7 +41,7 @@ Bluetooth radio or physical fault behavior. CI never accesses a printer.
 - [x] Stop a job and restart the service; verify that no extra print is replayed.
 - [x] Exercise a representative longer print and document the tested size (1200 rows).
 - [x] Review source/history, licenses, links, English UI and privacy exclusions.
-- [ ] Verify CI on the exact proposed release commit.
+- [x] Verify CI on the acceptance PR head; recheck the exact publication commit before release.
 - [ ] Obtain explicit approval before making the repository public or publishing a tag/release.
 
 Record hardware acceptance against a commit and fixture dimensions, separately
