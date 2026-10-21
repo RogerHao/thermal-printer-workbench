@@ -6,6 +6,7 @@ from __future__ import annotations
 import os
 import socket
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -16,18 +17,44 @@ import native  # noqa: E402
 
 
 def test_descriptor_handoff_does_not_require_bluetooth_python(tmp_path: Path) -> None:
-    helper = tmp_path / "handoff.py"
-    helper.write_text(
-        "import socket, sys\n"
-        "with socket.socket(fileno=int(sys.argv[1])) as control:\n"
-        "    left, right = socket.socketpair()\n"
-        "    with left, right:\n"
-        "        left.sendall(b'synthetic')\n"
-        "        socket.send_fds(control, [b'R'], [right.fileno()])\n"
-    )
-    with native.receive_socket([sys.executable, str(helper)]) as link:
-        assert link.recv(32) == b"synthetic"
-        assert not link.getblocking()
+    # Keep the peer alive until the adopted descriptor performs I/O. Closing
+    # both original socketpair ends before adoption loses queued data on some
+    # Darwin/Python builds and does not represent a real connected printer.
+    with socket.socket() as server:
+        server.bind(("127.0.0.1", 0))
+        server.listen(1)
+        server.settimeout(5)
+        helper = tmp_path / "handoff.py"
+        helper.write_text(
+            "import socket, sys\n"
+            "with socket.socket(fileno=int(sys.argv[1])) as control:\n"
+            f"    with socket.create_connection({server.getsockname()!r}) as peer:\n"
+            "        socket.send_fds(control, [b'R'], [peer.fileno()])\n"
+        )
+
+        def echo() -> None:
+            connection, _ = server.accept()
+            with connection:
+                connection.settimeout(5)
+                while data := connection.recv(32):
+                    connection.sendall(data)
+
+        peer = threading.Thread(target=echo, daemon=True)
+        peer.start()
+        try:
+            with native.receive_socket([sys.executable, str(helper)]) as link:
+                assert not link.getblocking()
+                link.settimeout(3)
+                link.sendall(b"synthetic")
+                received = bytearray()
+                while len(received) < len(b"synthetic"):
+                    data = link.recv(32)
+                    assert data
+                    received.extend(data)
+                assert received == b"synthetic"
+        finally:
+            peer.join(timeout=6)
+        assert not peer.is_alive()
 
 
 def test_native_failure_is_not_retried(tmp_path: Path) -> None:

@@ -3,7 +3,8 @@
 Base: `7994d55f822000f226b98b15dfe7da465301122c`.
 Validated code: `400d53a9e6f9941b8453abf05d62153bbc5d8c1e`.
 Source tree: `237d9ad8f88948a0ee6a669b795537e34cddf5fe`.
-Later documentation-only commits do not change that code.
+Later documentation and test-fixture commits leave the production adapter code
+unchanged.
 
 The target and dependency observations are recorded in [jetson.md](jetson.md).
 No printer was within reach. There was no scan, pairing, device connection,
@@ -25,6 +26,11 @@ are kernel/interpreter checks, not a Bluetooth link test.
 
 One upstream Starlette/httpx deprecation warning remains in the existing frozen
 dependency set. No dependency, lockfile or CI changes were made.
+
+The GitHub macOS runner exposed a synthetic descriptor-test fixture that closed
+its peer before the adopted descriptor performed I/O. The fixture now keeps a
+loopback peer alive through the complete send/receive and closes it afterward;
+no production behavior or CI configuration was changed for that correction.
 
 The receipt client was exercised against the actual ASGI API with synthetic
 printer sessions: preparing did not print, submitted bytes matched the saved
