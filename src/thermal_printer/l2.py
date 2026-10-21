@@ -22,6 +22,9 @@ MAX_PRINT_ROWS = 4096
 DEFAULT_DENSITY = 95
 # Same-sheet comparisons favored removing the artificial inter-block pause.
 DEFAULT_FRAME_INTERVAL = 0.0
+QUERY_TIMEOUT = 4.0
+# Long images can keep firmware busy beyond the ordinary query deadline.
+POST_PRINT_STATUS_TIMEOUT = 30.0
 STATUS_QUERY = bytes.fromhex("1b1273")
 INFORMATION_QUERY = bytes.fromhex("1b1264")
 SPEED_COMMAND = bytes.fromhex("1d73657473")
@@ -124,13 +127,28 @@ class L2Session:
             raise L2Error("L2 handshake is not complete")
         self.link.send(poooli_xor(plain))
 
-    def query(self, command: bytes, length: int) -> bytes:
+    def query(
+        self,
+        command: bytes,
+        length: int,
+        *,
+        timeout: float = QUERY_TIMEOUT,
+        check_cancel: Callable[[], None] | None = None,
+    ) -> bytes:
+        if not 0 < timeout <= POST_PRINT_STATUS_TIMEOUT:
+            raise ValueError("L2 query timeout must be positive and at most 30 seconds")
+        if check_cancel:
+            check_cancel()
         # Drain prior unsolicited replies, then collect a complete response.
         self.link.collect(0.05)
         self.link.rx.clear()
+        if check_cancel:
+            check_cancel()
         self.send(command)
-        deadline = time.monotonic() + 4
+        deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
+            if check_cancel:
+                check_cancel()
             self.link.collect(0.05)
             if len(self.link.rx) >= length:
                 data = bytes(self.link.rx)
@@ -140,8 +158,15 @@ class L2Session:
                 return data
         raise L2Error("L2 query timed out; no automatic retry")
 
-    def status(self) -> L2Status:
-        return parse_status(self.query(STATUS_QUERY, 17))
+    def status(
+        self,
+        *,
+        timeout: float = QUERY_TIMEOUT,
+        check_cancel: Callable[[], None] | None = None,
+    ) -> L2Status:
+        return parse_status(
+            self.query(STATUS_QUERY, 17, timeout=timeout, check_cancel=check_cancel)
+        )
 
     def information(self) -> dict[str, str]:
         data = self.query(INFORMATION_QUERY, 143)
@@ -165,10 +190,18 @@ class L2Session:
             self.send(command)
             self.link.collect(0.3)
 
-    def feed(self, distance: int = 72) -> None:
+    def feed(
+        self,
+        distance: int = 72,
+        *,
+        status_timeout: float = QUERY_TIMEOUT,
+        check_cancel: Callable[[], None] | None = None,
+    ) -> None:
         if not 1 <= distance <= 240:
             raise ValueError("L2 test feed distance must be 1-240")
-        self.status().require_ready()
+        self.status(timeout=status_timeout, check_cancel=check_cancel).require_ready()
+        if check_cancel:
+            check_cancel()
         self.send(FEED_COMMAND + struct.pack("<H", distance))
         self.feed_sent = True
         self.link.collect(3)

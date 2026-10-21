@@ -6,6 +6,7 @@ import pytest
 from PIL import Image
 
 from thermal_printer.l2 import (
+    FEED_COMMAND,
     INFORMATION_QUERY,
     STATUS_QUERY,
     L2Error,
@@ -110,6 +111,78 @@ def test_fault_prevents_motor_commands() -> None:
         printer.feed()
     assert not printer.feed_sent
     assert link.writes == [POOOLI_HANDSHAKE, poooli_xor(STATUS_QUERY)]
+
+
+class DelayedStatusLink(FakeLink):
+    def __init__(self, delay: float) -> None:
+        super().__init__()
+        self.elapsed = 0.0
+        self.ready_at = 0.0
+        self.delay = delay
+
+    def send(self, data: bytes) -> None:
+        super().send(data)
+        if poooli_xor(data) == STATUS_QUERY:
+            self.ready_at = self.elapsed + self.delay
+
+    def collect(self, seconds: float) -> None:
+        self.elapsed += seconds
+        if self.elapsed >= self.ready_at:
+            super().collect(seconds)
+
+
+@pytest.mark.parametrize(
+    ("timeout", "delay", "success"), [(4, 8, False), (30, 8, True), (30, 60, False)]
+)
+def test_delayed_status_has_a_bounded_wait_without_replaying_commands(
+    monkeypatch: pytest.MonkeyPatch, timeout: float, delay: float, success: bool
+) -> None:
+    link = DelayedStatusLink(delay)
+    monkeypatch.setattr("thermal_printer.l2.time.monotonic", lambda: link.elapsed)
+    printer = session(link)
+    printer.connect()
+    if success:
+        printer.feed(144, status_timeout=timeout)
+    else:
+        with pytest.raises(L2Error, match="timed out"):
+            printer.feed(144, status_timeout=timeout)
+    plain = [poooli_xor(data) for data in link.writes[1:]]
+    assert plain.count(STATUS_QUERY) == 1
+    assert sum(data.startswith(FEED_COMMAND) for data in plain) == int(success)
+    assert printer.feed_sent == success
+    assert link.elapsed < timeout + 4
+
+
+@pytest.mark.parametrize("on_reply", [False, True])
+def test_cancellation_during_status_wait_or_on_reply_prevents_feed(
+    monkeypatch: pytest.MonkeyPatch, on_reply: bool
+) -> None:
+    link = DelayedStatusLink(8)
+    monkeypatch.setattr("thermal_printer.l2.time.monotonic", lambda: link.elapsed)
+    printer = session(link)
+    printer.connect()
+
+    def check_cancel() -> None:
+        reply_received = poooli_xor(STATUS_QUERY) in link.writes and not link.pending
+        if (on_reply and reply_received) or (not on_reply and link.elapsed >= 2):
+            raise PrintCancelled("Stopped while waiting for status")
+
+    with pytest.raises(PrintCancelled):
+        printer.feed(144, status_timeout=30, check_cancel=check_cancel)
+    assert link.writes == [POOOLI_HANDSHAKE, poooli_xor(STATUS_QUERY)]
+    assert not printer.feed_sent
+
+
+def test_delayed_fault_still_prevents_feed(monkeypatch: pytest.MonkeyPatch) -> None:
+    link = DelayedStatusLink(8)
+    link.flags = 16
+    monkeypatch.setattr("thermal_printer.l2.time.monotonic", lambda: link.elapsed)
+    printer = session(link)
+    printer.connect()
+    with pytest.raises(L2Error, match="cover"):
+        printer.feed(144, status_timeout=30)
+    assert link.writes == [POOOLI_HANDSHAKE, poooli_xor(STATUS_QUERY)]
+    assert not printer.feed_sent
 
 
 def test_speed_command_and_bounds_from_official_apk() -> None:

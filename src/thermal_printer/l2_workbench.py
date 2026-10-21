@@ -9,7 +9,7 @@ from pathlib import Path
 from threading import Event
 from typing import Callable, Iterator
 
-from .l2 import L2Session
+from .l2 import POST_PRINT_STATUS_TIMEOUT, QUERY_TIMEOUT, L2Session
 from .p2 import PrintCancelled
 from .transport import Transport
 
@@ -29,9 +29,19 @@ class L2Printer:
         status.require_ready()
         return {**status.as_dict(), **self.session.information()}
 
-    def feed(self, distance: int = 72) -> None:
-        self.session.feed(distance)
-        self.session.status().require_ready()
+    def feed(
+        self,
+        distance: int = 72,
+        *,
+        status_timeout: float = QUERY_TIMEOUT,
+        check_cancel: Callable[[], None] | None = None,
+    ) -> None:
+        self.session.feed(
+            distance, status_timeout=status_timeout, check_cancel=check_cancel
+        )
+        self.session.status(
+            timeout=status_timeout, check_cancel=check_cancel
+        ).require_ready()
 
     def print_raster(
         self,
@@ -55,7 +65,11 @@ class L2Printer:
             progress=progress,
         )
         check_cancel()
-        self.feed(144)
+        self.feed(
+            144,
+            status_timeout=POST_PRINT_STATUS_TIMEOUT,
+            check_cancel=check_cancel,
+        )
 
 
 @contextmanager
