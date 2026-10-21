@@ -26,13 +26,17 @@ def receive_socket(command: list[str]) -> socket.socket:
             sender.close()
             try:
                 data, descriptors, flags, _ = socket.recv_fds(receiver, 1, 2)
+                valid = (
+                    data == b"R"
+                    and len(descriptors) == 1
+                    and not flags & (socket.MSG_CTRUNC | socket.MSG_TRUNC)
+                )
+                if valid:
+                    # The sender must retain its descriptor until receipt is
+                    # acknowledged, as in CPython multiprocessing.reduction.
+                    receiver.sendall(b"A")
                 process.wait(timeout=2)
-                if (
-                    process.returncode != 0
-                    or data != b"R"
-                    or len(descriptors) != 1
-                    or flags & (socket.MSG_CTRUNC | socket.MSG_TRUNC)
-                ):
+                if process.returncode != 0 or not valid:
                     assert process.stderr is not None
                     detail = process.stderr.read(512).decode(errors="replace").strip()
                     raise ConnectionError(

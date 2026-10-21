@@ -27,10 +27,11 @@ are kernel/interpreter checks, not a Bluetooth link test.
 One upstream Starlette/httpx deprecation warning remains in the existing frozen
 dependency set. No dependency, lockfile or CI changes were made.
 
-The GitHub macOS runner exposed a synthetic descriptor-test fixture that closed
-its peer before the adopted descriptor performed I/O. The fixture now keeps a
-loopback peer alive through the complete send/receive and closes it afterward;
-no production behavior or CI configuration was changed for that correction.
+The GitHub macOS runner exposed a descriptor sender-close race. Handoff now
+requires an explicit receiver acknowledgement before the helper closes its copy,
+following the [CPython multiprocessing implementation](https://github.com/python/cpython/blob/3.13/Lib/multiprocessing/reduction.py).
+The synthetic fixture also keeps a loopback peer alive through send/receive.
+No CI configuration was changed.
 
 The receipt client was exercised against the actual ASGI API with synthetic
 printer sessions: preparing did not print, submitted bytes matched the saved

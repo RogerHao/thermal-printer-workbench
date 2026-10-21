@@ -18,6 +18,7 @@
 #include <bluetooth/rfcomm.h>
 
 #define CONNECT_TIMEOUT_MS 20000
+#define HANDOFF_TIMEOUT_MS 2000
 
 static int integer(const char *text, int low, int high) {
     char *end = NULL;
@@ -51,7 +52,16 @@ static int handoff(int control, int link) {
     header->cmsg_type = SCM_RIGHTS;
     header->cmsg_len = CMSG_LEN(sizeof(int));
     memcpy(CMSG_DATA(header), &link, sizeof(link));
-    return sendmsg(control, &message, MSG_NOSIGNAL) == 1 ? 0 : -1;
+    if (sendmsg(control, &message, MSG_NOSIGNAL) != 1) return -1;
+    // Keep the original descriptor alive until the receiver owns its copy.
+    // This also avoids Darwin's known SCM_RIGHTS sender-close race in tests.
+    struct pollfd pending = {.fd = control, .events = POLLIN};
+    char acknowledgement = 0;
+    if (poll(&pending, 1, HANDOFF_TIMEOUT_MS) > 0
+        && recv(control, &acknowledgement, 1, 0) == 1
+        && acknowledgement == 'A') return 0;
+    errno = EPROTO;
+    return -1;
 }
 
 static int connect_once(int link, struct sockaddr_rc *remote) {

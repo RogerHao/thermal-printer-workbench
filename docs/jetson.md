@@ -27,7 +27,8 @@ The managed Python 3.13 build on the inspected target lacks Bluetooth address
 support in `_socket`, although the kernel supports RFCOMM. A small native C
 helper creates, binds and connects the Linux `AF_BLUETOOTH` / `BTPROTO_RFCOMM`
 socket, then passes its descriptor through a private Unix socket with
-`SCM_RIGHTS`. Python 3.13 owns subsequent byte I/O through its standard library;
+`SCM_RIGHTS`, with an explicit receiver acknowledgement before the helper closes
+its descriptor copy. Python 3.13 owns subsequent byte I/O through its standard library;
 no protocol/rendering code runs under the older system Python. The helper exits
 after handing off the descriptor and receives a parent-death signal if its
 owning bridge is killed while connecting.

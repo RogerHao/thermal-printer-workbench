@@ -17,9 +17,9 @@ import native  # noqa: E402
 
 
 def test_descriptor_handoff_does_not_require_bluetooth_python(tmp_path: Path) -> None:
-    # Keep the peer alive until the adopted descriptor performs I/O. Closing
-    # both original socketpair ends before adoption loses queued data on some
-    # Darwin/Python builds and does not represent a real connected printer.
+    # Keep the peer alive and retain the sender descriptor until the receiver
+    # acknowledges handoff. Darwin requires this synchronization; see CPython's
+    # multiprocessing.reduction.sendfds/recvfds implementation.
     with socket.socket() as server:
         server.bind(("127.0.0.1", 0))
         server.listen(1)
@@ -30,6 +30,7 @@ def test_descriptor_handoff_does_not_require_bluetooth_python(tmp_path: Path) ->
             "with socket.socket(fileno=int(sys.argv[1])) as control:\n"
             f"    with socket.create_connection({server.getsockname()!r}) as peer:\n"
             "        socket.send_fds(control, [b'R'], [peer.fileno()])\n"
+            "        assert control.recv(1) == b'A'\n"
         )
 
         def echo() -> None:
