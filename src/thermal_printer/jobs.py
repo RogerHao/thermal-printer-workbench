@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import os
 import threading
 import uuid
 from copy import deepcopy
@@ -26,8 +27,16 @@ def now() -> str:
 
 def save_json(path: Path, value: dict[str, Any]) -> None:
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+    with temp.open("w") as stream:
+        stream.write(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
     temp.replace(path)
+    descriptor = os.open(path.parent, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 class Jobs:
@@ -49,9 +58,7 @@ class Jobs:
         self.device_statuses: dict[str, dict[str, Any]] = {}
         self.thread: threading.Thread | None = None
         self.history: list[dict[str, Any]] = []
-        for path in sorted(root.glob("*/result.json"), key=lambda p: p.stat().st_mtime)[
-            -20:
-        ]:
+        for path in sorted(root.glob("*/result.json"), key=lambda p: p.stat().st_mtime):
             job = json.loads(path.read_text())
             if job["state"] in {"running", "queued"}:
                 job.update(
@@ -107,6 +114,7 @@ class Jobs:
                 "created_at": now(),
                 "frames_sent": 0,
                 "physical_result": "not_observed",
+                "physical_write_started": False,
             }
             folder = self.root / request_id
             folder.mkdir(exist_ok=False)
@@ -176,6 +184,11 @@ class Jobs:
                             ),
                         )
 
+                    # Persist the uncertainty boundary BEFORE any image bytes.
+                    # Only failures before this boundary are safe to resubmit.
+                    with self.lock:
+                        job["physical_write_started"] = True
+                        self._save(job)
                     session.print_raster(data, density, self.cancel, progress)
                     self._update(job, confirmed_idle=model == "p2")
                 elif job["kind"] == "feed":

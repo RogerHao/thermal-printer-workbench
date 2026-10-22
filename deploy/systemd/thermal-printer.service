@@ -1,0 +1,31 @@
+[Unit]
+Description=Device-local thermal printer service (P2/L2)
+After=bluetooth.service
+Wants=bluetooth.service
+
+[Service]
+Type=simple
+User=memomate
+Group=memomate
+UMask=0077
+Environment=PYTHONUNBUFFERED=1
+Environment=WORKBENCH_DATA_DIR=/var/lib/thermal-printer
+Environment=XDG_RUNTIME_DIR=/run/thermal-printer
+Environment=PYTHONDONTWRITEBYTECODE=1
+StateDirectory=thermal-printer
+StateDirectoryMode=0700
+RuntimeDirectory=thermal-printer
+RuntimeDirectoryMode=0700
+WorkingDirectory=/opt/thermal-printer/current
+ExecStart=/opt/thermal-printer/current/scripts/jetson/printer-web
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/thermal-printer /run/thermal-printer
+
+[Install]
+WantedBy=multi-user.target

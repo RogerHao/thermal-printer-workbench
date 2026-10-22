@@ -253,6 +253,18 @@ def submit(request: JobRequest) -> dict[str, Any]:
         return submit_locked(request)
 
 
+@app.get("/api/jobs/{key}")
+def job_result(key: uuid.UUID) -> dict[str, Any]:
+    """Reconcile a durable request even after it leaves the recent history."""
+    with jobs.lock:
+        if jobs.active is not None and jobs.active["id"] == str(key):
+            return dict(jobs.active)
+        path = jobs.root / str(key) / "result.json"
+        if not path.exists():
+            raise HTTPException(404, "Unknown print request")
+        return json.loads(path.read_text())  # type: ignore[no-any-return]
+
+
 def submit_locked(request: JobRequest) -> dict[str, Any]:
     previous = jobs.root / str(request.request_id) / "result.json"
     if previous.exists():

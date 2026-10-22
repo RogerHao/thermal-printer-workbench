@@ -1,0 +1,48 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Freeze a previously built, clean Linux checkout into a device-local release.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/../.." && pwd)
+cd "$ROOT"
+[ "$(uname -s)" = Linux ]
+git diff --quiet
+git diff --cached --quiet
+COMMIT=$(git rev-parse HEAD)
+INSTALL_ROOT=/opt/thermal-printer
+RELEASE="$INSTALL_ROOT/releases/$COMMIT"
+[ -x .local/bin/rfcomm-connect ]
+[ -x .venv/bin/python ]
+id memomate >/dev/null
+sudo install -d -m 0755 "$INSTALL_ROOT/releases"
+if ! sudo test -d "$RELEASE"; then
+  STAGE=$(sudo mktemp -d "$INSTALL_ROOT/releases/.install.XXXXXX")
+  trap 'sudo rm -rf "$STAGE"' EXIT HUP INT TERM
+  git archive HEAD | sudo tar -x -C "$STAGE"
+  sudo cp -a .venv "$STAGE/.venv"
+  PYTHON_ROOT=$(.venv/bin/python -c 'import sys; print(sys.base_prefix)')
+  sudo cp -a "$PYTHON_ROOT" "$STAGE/.python"
+  # Both interpreter and packages are inside the release; ProtectHome is enabled.
+  for executable in python python3 python3.13; do
+    sudo ln -sfn ../../.python/bin/python3.13 "$STAGE/.venv/bin/$executable"
+  done
+  printf 'home = %s/.python/bin\ninclude-system-site-packages = false\nversion = 3.13.11\n' "$RELEASE" | sudo tee "$STAGE/.venv/pyvenv.cfg" >/dev/null
+  sudo install -d "$STAGE/.local/bin"
+  sudo cp .local/bin/bluetooth-bridge .local/bin/bluetooth-scan \
+    .local/bin/lzo-compress .local/bin/rfcomm-connect "$STAGE/.local/bin/"
+  sudo chown -R root:root "$STAGE"
+  sudo chmod 0755 "$STAGE"
+  sudo mv "$STAGE" "$RELEASE"
+  trap - EXIT HUP INT TERM
+fi
+if sudo test -L "$INSTALL_ROOT/current"; then
+  PREVIOUS=$(readlink -f "$INSTALL_ROOT/current")
+  sudo ln -sfn "$PREVIOUS" "$INSTALL_ROOT/previous"
+fi
+sudo ln -sfn "$RELEASE" "$INSTALL_ROOT/current.next"
+sudo mv -Tf "$INSTALL_ROOT/current.next" "$INSTALL_ROOT/current"
+sudo install -o root -g root -m 0644 deploy/systemd/thermal-printer.service \
+  /etc/systemd/system/thermal-printer.service
+sudo systemctl daemon-reload
+sudo systemctl enable --now thermal-printer.service
+sudo systemctl restart thermal-printer.service
+printf '%s\n' "Installed thermal printer release $COMMIT"
