@@ -10,13 +10,14 @@ import subprocess
 import tempfile
 import time
 
-from bluez import controller, object_paths, observed_name
+from bluez import address, controller, object_paths, observed_name
 from native import HELPER
 
 from thermal_printer.devices import model_for
 
 
-def discover(seconds: float = 12) -> list[dict[str, str]]:
+def discover(seconds: float = 12, *, target: str | None = None) -> list[dict[str, str]]:
+    selected = address(target) if target else None
     path, local = controller()
     # Keep one bluetoothctl D-Bus client alive for the entire inquiry. Exiting
     # releases this client's discovery session, including on parent termination.
@@ -65,6 +66,8 @@ def discover(seconds: float = 12) -> list[dict[str, str]]:
         ):
             continue
         target = candidate.rsplit("/dev_", 1)[1].replace("_", ":")
+        if selected is not None and address(target) != selected:
+            continue
         try:
             name = observed_name(path, target)
             model_for(name)

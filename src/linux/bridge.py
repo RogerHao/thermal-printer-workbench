@@ -21,6 +21,7 @@ from native import connect_socket
 MAX_WRITE = 65535
 MAX_LINE = MAX_WRITE * 2 + 256
 WRITE_SECONDS = 8
+NAME_REFRESH_SECONDS = 8
 
 
 def emit(event: dict[str, object]) -> None:
@@ -32,6 +33,21 @@ def supported(name: str) -> None:
     from thermal_printer.devices import model_for
 
     model_for(name)
+
+
+def resolve_name(adapter_path: str, target: str) -> str:
+    try:
+        return observed_name(adapter_path, target)
+    except ConnectionError:
+        # BlueZ removes disconnected, unpaired Device1 objects after discovery.
+        # Refresh metadata once BEFORE connecting or handing any bytes to a
+        # printer. Never reuse a locally editable alias or replay a failed job.
+        from scan import discover
+
+        for found in discover(NAME_REFRESH_SECONDS, target=target):
+            if address(found["address"]) == address(target):
+                return found["name"]
+        raise ValueError("Printer not rediscovered; check power and proximity")
 
 
 def send_frame(
@@ -124,9 +140,9 @@ def main() -> int:
     args = parser.parse_args()
     try:
         adapter_path, local = controller()
-        name = observed_name(adapter_path, args.address)
-        supported(name)
         with own_target(args.address):
+            name = resolve_name(adapter_path, args.address)
+            supported(name)
             # Managed Python need not include Bluetooth address parsing.
             with connect_socket(local, args.address, args.channel) as link:
                 emit({"event": "ready", "name": name, "channel": args.channel})

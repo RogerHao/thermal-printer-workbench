@@ -96,6 +96,48 @@ def test_property_uses_bounded_system_bus_call(monkeypatch: pytest.MonkeyPatch) 
     assert calls[0][1]["timeout"] == 5
 
 
+def test_expired_bluez_object_refreshes_only_selected_target_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls = []
+
+    def expired(*args: Any) -> str:
+        raise ConnectionError("BlueZ Device.Name unavailable")
+
+    def discover(seconds: float, *, target: str) -> list[dict[str, str]]:
+        calls.append((seconds, target))
+        return [{"address": target, "name": "Paperang_P2"}]
+
+    monkeypatch.setattr(bridge, "observed_name", expired)
+    monkeypatch.setattr(scan, "discover", discover)
+    assert bridge.resolve_name("/org/bluez/hci3", TARGET) == "Paperang_P2"
+    assert calls == [(8, TARGET)]
+
+
+def test_missing_target_cannot_use_another_printers_name(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    def expired(*args: Any) -> str:
+        raise ConnectionError("expired")
+
+    monkeypatch.setattr(bridge, "observed_name", expired)
+    monkeypatch.setattr(
+        scan,
+        "discover",
+        lambda *a, **k: [{"address": "12:34:56:78:9A:BD", "name": "Paperang_P2"}],
+    )
+    with pytest.raises(ValueError, match="not rediscovered"):
+        bridge.resolve_name("/org/bluez/hci3", TARGET)
+
+
+def test_cached_name_does_not_start_inquiry(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(bridge, "observed_name", lambda *a: "Paperang_P2")
+    monkeypatch.setattr(
+        scan, "discover", lambda *a, **k: pytest.fail("unexpected inquiry")
+    )
+    assert bridge.resolve_name("/org/bluez/hci3", TARGET) == "Paperang_P2"
+
+
 @pytest.mark.parametrize(
     "value",
     [
