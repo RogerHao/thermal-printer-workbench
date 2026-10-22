@@ -12,6 +12,8 @@ Environment=PYTHONUNBUFFERED=1
 Environment=WORKBENCH_DATA_DIR=/var/lib/thermal-printer
 Environment=XDG_RUNTIME_DIR=/run/thermal-printer
 Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=WORKBENCH_KEEPALIVE_SECONDS=30
+Environment=WORKBENCH_P2_AUTO_OFF_SECONDS=0
 StateDirectory=thermal-printer
 StateDirectoryMode=0700
 RuntimeDirectory=thermal-printer

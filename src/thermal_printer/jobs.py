@@ -57,8 +57,10 @@ class Jobs:
             ) from error
         self.lock = threading.RLock()
         self.cancel = threading.Event()
+        self.shutting_down = False
         self.active: dict[str, Any] | None = None
         self.device: dict[str, Any] = {}
+        self.keepalive_status: dict[str, Any] = {}
         self.device_statuses: dict[str, dict[str, Any]] = {}
         self.thread: threading.Thread | None = None
         self.history: list[dict[str, Any]] = []
@@ -77,6 +79,7 @@ class Jobs:
             return deepcopy(
                 {
                     "active": self.active,
+                    "keepalive": self.keepalive_status,
                     "device": self.device,
                     "history": list(reversed(self.history[-12:])),
                 }
@@ -229,7 +232,11 @@ class Jobs:
                     }[job["kind"]],
                 )
         except PrintCancelled as error:
-            self._update(job, state="cancelled", message=str(error))
+            self._update(
+                job,
+                state="interrupted" if self.shutting_down else "cancelled",
+                message=str(error),
+            )
         except Exception as error:
             message = str(error)
             if isinstance(error, (ConnectionError, TimeoutError)):
@@ -261,7 +268,9 @@ class Jobs:
                 self.active = None
 
     def shutdown(self) -> None:
-        self.cancel.set()
+        with self.lock:
+            self.shutting_down = True
+            self.cancel.set()
         if self.thread:
             self.thread.join(timeout=5)
         if not self.thread or not self.thread.is_alive():

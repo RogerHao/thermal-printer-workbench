@@ -189,3 +189,34 @@ References: [Python socket address contract](https://docs.python.org/3.13/librar
 [BlueZ Device1 metadata](https://bluez.readthedocs.io/en/latest/device-api/),
 [existing architecture](architecture.md), [handoff](jetson-handoff.md),
 [validation boundaries](validation.md).
+
+## Persistent local service
+
+After building and checking a clean Linux commit, `scripts/jetson/install-service`
+freezes its code, helpers, interpreter and packages into `/opt/thermal-printer`.
+It requires the Publisher's existing `memomate` service account. No runtime
+files come from an operator home directory; the unit enables `ProtectHome`.
+Private state belongs to `/var/lib/thermal-printer`, and HTTP binds only to
+`127.0.0.1:8767`. Provision the already verified `devices.json` there with owner
+`memomate` and mode `0600` before starting the service. Never commit that file.
+
+`thermal-printer.service` starts at boot and restarts on failure. It disables
+P2 automatic power-off with verified readback and runs serialized 30-second
+status maintenance; see [the protocol notes](protocols/p2.md). Maintenance has
+bounded logs and never feeds paper. Printing always uses the same owner and
+reservation. Turning an already powered-off printer back on is outside the
+Bluetooth service's capabilities.
+
+Publisher's outbox uses `GET /api/jobs/{request_uuid}` for durable reconciliation,
+including jobs no longer visible in recent history. A request has a durable
+`physical_write_started` marker, flushed before the first possible image write.
+Only an explicit false marker permits a new attempt after a failed/interrupted
+connection. Unknown or possibly partial output is held without automatic replay.
+Service shutdown is recorded as an interruption, distinct from an operator cancel.
+An unfinished preparation directory with no durable result is safe to resume
+under the original UUID because no worker could have started.
+
+Normal operation requires no browser, SSH forwarding or operator session.
+Before rolling back, stop the Publisher outbox consumer, select the previous
+thermal release, restart this service, then restart the consumer. Keep private
+state and request results across release changes.

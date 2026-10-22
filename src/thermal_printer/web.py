@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .devices import PROFILES, Devices, Model, model_for
 from .jobs import Jobs, save_json
+from .keepalive import Keepalive
 from .l2_quality import strengthen_lines
 from .p2 import DEFAULT_DENSITY
 from .render import MAX_UPLOAD, ImageOptions, TextOptions, photo_image, text_image
@@ -39,8 +40,16 @@ devices = Devices(LOCAL)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    yield
-    jobs.shutdown()
+    seconds = float(os.environ.get("WORKBENCH_KEEPALIVE_SECONDS", "0"))
+    keepalive = Keepalive(jobs, devices, seconds) if seconds else None
+    if keepalive:
+        keepalive.start()
+    try:
+        yield
+    finally:
+        if keepalive:
+            keepalive.stop()
+        jobs.shutdown()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
