@@ -31,6 +31,8 @@ runtime or Hao Lab dependency.
   with 98 image frames, final feed and idle acknowledgement.
 - P2 automatic power-off readback returned zero (Never). Subsequent fresh
   maintenance sessions returned normal status, idle and 92 percent battery.
+- A detached 135-second idle check sampled four fresh maintenance results, all
+  available, idle and auto-off zero; it sent no image or feed commands.
 - A detached stop/start restored the thermal service without creating another
   receipt for an already completed session. Telephone, office, thermal service
   and outbox consumer remained active; telephone stayed idle/on-hook. The
