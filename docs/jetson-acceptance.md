@@ -1,7 +1,7 @@
 # Jetson service and Publisher receipt acceptance
 
-This records protocol and service evidence from the authorized deployment window.
-It does not replace physical paper inspection or mechanical switch acceptance.
+This separates the automated protocol/service checks from the subsequent real
+handset and user-observed paper acceptance.
 Device identities, original captures and operator paths remain private.
 
 Installed immutable code revisions:
@@ -45,9 +45,10 @@ an actual printer acknowledgement, not a new statement about its visual design.
 
 ## Boundaries
 
-The acceptance's hook event is injected and its audio adapter is a mock. It does
-not actuate the mechanical switch. The existing physical GPIO owner remains the
-normal telephone runtime; global synthetic controls were not enabled.
+The earlier automated acceptance used an injected hook event and a mock audio
+adapter. The subsequent real handset test below independently verifies the
+mechanical hang-up path. The existing physical GPIO owner remains the normal
+telephone runtime; global synthetic controls were not enabled.
 
 Automatic-power-off configuration and readback are verified. A powered-off radio
 cannot be switched on by periodic Bluetooth requests. The installed 30-second
@@ -57,3 +58,17 @@ a continuing property of the installation, not an indefinite test claim.
 
 Existing CUPS newspaper output is unchanged. L2 physical acceptance remains a
 separate device milestone.
+
+## Real handset follow-up — 2026-10-21
+
+Dehong reported a real telephone hang-up followed by physical receipt output.
+The live runtime logged the physical GPIO transition to on-hook at 21:40:22 PDT,
+then receipt enqueue and normal line release. Correlation with the outbox and
+thermal job confirms exactly one receipt, attempt zero, no errors or retries,
+98 image frames, final feed and idle acknowledgement at 21:40:35 PDT. Elapsed
+time from enqueue to completion was 13.34 seconds.
+
+The telephone returned idle/on-hook; all relevant services remained active.
+Fresh maintenance returned normal status, idle and automatic power-off zero.
+This closes the physical handset-to-placeholder-receipt acceptance boundary.
+The final receipt design and scan-marker experience have not been evaluated.
