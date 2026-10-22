@@ -32,7 +32,11 @@ def save_json(path: Path, value: dict[str, Any]) -> None:
         stream.flush()
         os.fsync(stream.fileno())
     temp.replace(path)
-    descriptor = os.open(path.parent, os.O_RDONLY)
+    sync_directory(path.parent)
+
+
+def sync_directory(path: Path) -> None:
+    descriptor = os.open(path, os.O_RDONLY)
     try:
         os.fsync(descriptor)
     finally:
@@ -117,7 +121,10 @@ class Jobs:
                 "physical_write_started": False,
             }
             folder = self.root / request_id
-            folder.mkdir(exist_ok=False)
+            # A crash before result.json exists cannot have started the worker.
+            # Reuse that preparation directory with the same request ID.
+            folder.mkdir(exist_ok=True)
+            sync_directory(self.root)
             if preview:
                 (folder / "preview.png").write_bytes(preview.read_bytes())
                 job["density"] = density

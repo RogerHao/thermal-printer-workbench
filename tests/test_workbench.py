@@ -242,3 +242,25 @@ def test_restart_recovers_interrupted_jobs_older_than_history_window(
         for key in keys
     )
     manager.shutdown()
+
+
+def test_same_request_recovers_preparation_directory_without_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = str(uuid.uuid4())
+    (tmp_path / key).mkdir()
+
+    @contextmanager
+    def failed_connect(address: str, output: Path) -> Iterator[Any]:
+        raise ConnectionError("not connected")
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(job_module, "open_p2", failed_connect)
+    manager = Jobs(tmp_path)
+    manager.submit(key, "check", "address")
+    assert manager.thread
+    manager.thread.join(3)
+    result = manager.submit(key, "check", "address")
+    assert result["state"] == "failed"
+    assert result["physical_write_started"] is False
+    manager.shutdown()
