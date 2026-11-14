@@ -20,6 +20,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .devices import PROFILES, Devices, Model, model_for
 from .jobs import Jobs, save_json
+from .keepalive import Keepalive
 from .l2_quality import strengthen_lines
 from .p2 import DEFAULT_DENSITY
 from .render import MAX_UPLOAD, ImageOptions, TextOptions, photo_image, text_image
@@ -39,8 +40,16 @@ devices = Devices(LOCAL)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    yield
-    jobs.shutdown()
+    seconds = float(os.environ.get("WORKBENCH_KEEPALIVE_SECONDS", "0"))
+    keepalive = Keepalive(jobs, devices, seconds) if seconds else None
+    if keepalive:
+        keepalive.start()
+    try:
+        yield
+    finally:
+        if keepalive:
+            keepalive.stop()
+        jobs.shutdown()
 
 
 app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
@@ -251,6 +260,18 @@ def preview_file(key: uuid.UUID) -> FileResponse:
 def submit(request: JobRequest) -> dict[str, Any]:
     with jobs.lock:
         return submit_locked(request)
+
+
+@app.get("/api/jobs/{key}")
+def job_result(key: uuid.UUID) -> dict[str, Any]:
+    """Reconcile a durable request even after it leaves the recent history."""
+    with jobs.lock:
+        if jobs.active is not None and jobs.active["id"] == str(key):
+            return dict(jobs.active)
+        path = jobs.root / str(key) / "result.json"
+        if not path.exists():
+            raise HTTPException(404, "Unknown print request")
+        return json.loads(path.read_text())  # type: ignore[no-any-return]
 
 
 def submit_locked(request: JobRequest) -> dict[str, Any]:

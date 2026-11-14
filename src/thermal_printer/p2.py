@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import os
 import struct
 import time
 from contextlib import ExitStack, contextmanager
@@ -56,6 +57,7 @@ class P2Session:
         self.protocol = 2
         self.pending: dict[int, Reply] = {}
         self.frames_sent = 0
+        self.auto_off_seconds: int | None = None
 
     def receive(self, seconds: float) -> None:
         self.link.collect(seconds)
@@ -103,6 +105,7 @@ class P2Session:
             "idle": idle,
             "status": value,
             "protocol": self.protocol,
+            "auto_off_seconds": self.auto_off_seconds,
         }
 
     def wait_idle(self, timeout: float = 25) -> None:
@@ -197,4 +200,9 @@ def open_p2(address: str, output: Path) -> Iterator[P2Session]:
         stack.callback(link.close)
         session = P2Session(link)
         session.connect()
+        policy = os.environ.get("WORKBENCH_P2_AUTO_OFF_SECONDS")
+        if policy is not None:
+            from .p2_power import apply_auto_off
+
+            session.auto_off_seconds = apply_auto_off(session, int(policy))
         yield session

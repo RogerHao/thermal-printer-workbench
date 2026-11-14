@@ -193,3 +193,105 @@ def test_api_input_validation_and_cross_origin_write_blocking(
         ).status_code
         == 400
     )
+
+
+def test_physical_boundary_is_durable_before_first_image_byte(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    manager = Jobs(tmp_path / "jobs")
+    key = str(uuid.uuid4())
+    image = tmp_path / "receipt.png"
+    Image.new("1", (576, 6), 1).save(image)
+
+    class Session:
+        frames_sent = 0
+
+        def info(self) -> dict[str, Any]:
+            return {"idle": True}
+
+        def print_raster(self, *args: Any) -> None:
+            durable = json.loads((manager.root / key / "result.json").read_text())
+            assert durable["physical_write_started"] is True
+            raise ConnectionError("partial first image frame")
+
+    @contextmanager
+    def fake_open(address: str, output: Path) -> Iterator[Session]:
+        yield Session()
+
+    monkeypatch.setattr(job_module, "open_p2", fake_open)
+    manager.submit(key, "print", "address", image)
+    assert manager.thread
+    manager.thread.join(3)
+    result = json.loads((manager.root / key / "result.json").read_text())
+    assert result["state"] == "failed" and result["physical_write_started"] is True
+    manager.shutdown()
+
+
+def test_restart_recovers_interrupted_jobs_older_than_history_window(
+    tmp_path: Path,
+) -> None:
+    keys = [str(uuid.uuid4()) for _ in range(25)]
+    for key in keys:
+        folder = tmp_path / key
+        folder.mkdir()
+        (folder / "result.json").write_text(json.dumps({"id": key, "state": "queued"}))
+    manager = Jobs(tmp_path)
+    assert all(
+        json.loads((tmp_path / key / "result.json").read_text())["state"]
+        == "interrupted"
+        for key in keys
+    )
+    manager.shutdown()
+
+
+def test_same_request_recovers_preparation_directory_without_result(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    key = str(uuid.uuid4())
+    (tmp_path / key).mkdir()
+
+    @contextmanager
+    def failed_connect(address: str, output: Path) -> Iterator[Any]:
+        raise ConnectionError("not connected")
+        yield  # pragma: no cover
+
+    monkeypatch.setattr(job_module, "open_p2", failed_connect)
+    manager = Jobs(tmp_path)
+    manager.submit(key, "check", "address")
+    assert manager.thread
+    manager.thread.join(3)
+    result = manager.submit(key, "check", "address")
+    assert result["state"] == "failed"
+    assert result["physical_write_started"] is False
+    manager.shutdown()
+
+
+def test_service_shutdown_before_image_is_recoverable_not_operator_cancel(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    entered, release = threading.Event(), threading.Event()
+
+    class Session:
+        frames_sent = 0
+
+        def info(self) -> dict[str, Any]:
+            entered.set()
+            release.wait(2)
+            return {"idle": True}
+
+    @contextmanager
+    def fake_open(address: str, output: Path) -> Iterator[Session]:
+        yield Session()
+
+    monkeypatch.setattr(job_module, "open_p2", fake_open)
+    manager = Jobs(tmp_path)
+    key = str(uuid.uuid4())
+    manager.submit(key, "check", "address")
+    assert entered.wait(1)
+    release_timer = threading.Timer(0.05, release.set)
+    release_timer.start()
+    manager.shutdown()
+    release_timer.join()
+    result = json.loads((tmp_path / key / "result.json").read_text())
+    assert result["state"] == "interrupted"
+    assert result["physical_write_started"] is False

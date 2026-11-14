@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import fcntl
 import json
+import os
 import threading
 import uuid
 from copy import deepcopy
@@ -26,8 +27,20 @@ def now() -> str:
 
 def save_json(path: Path, value: dict[str, Any]) -> None:
     temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+    with temp.open("w") as stream:
+        stream.write(json.dumps(value, ensure_ascii=False, indent=2) + "\n")
+        stream.flush()
+        os.fsync(stream.fileno())
     temp.replace(path)
+    sync_directory(path.parent)
+
+
+def sync_directory(path: Path) -> None:
+    descriptor = os.open(path, os.O_RDONLY)
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
 
 
 class Jobs:
@@ -44,14 +57,14 @@ class Jobs:
             ) from error
         self.lock = threading.RLock()
         self.cancel = threading.Event()
+        self.shutting_down = False
         self.active: dict[str, Any] | None = None
         self.device: dict[str, Any] = {}
+        self.keepalive_status: dict[str, Any] = {}
         self.device_statuses: dict[str, dict[str, Any]] = {}
         self.thread: threading.Thread | None = None
         self.history: list[dict[str, Any]] = []
-        for path in sorted(root.glob("*/result.json"), key=lambda p: p.stat().st_mtime)[
-            -20:
-        ]:
+        for path in sorted(root.glob("*/result.json"), key=lambda p: p.stat().st_mtime):
             job = json.loads(path.read_text())
             if job["state"] in {"running", "queued"}:
                 job.update(
@@ -66,6 +79,7 @@ class Jobs:
             return deepcopy(
                 {
                     "active": self.active,
+                    "keepalive": self.keepalive_status,
                     "device": self.device,
                     "history": list(reversed(self.history[-12:])),
                 }
@@ -107,9 +121,13 @@ class Jobs:
                 "created_at": now(),
                 "frames_sent": 0,
                 "physical_result": "not_observed",
+                "physical_write_started": False,
             }
             folder = self.root / request_id
-            folder.mkdir(exist_ok=False)
+            # A crash before result.json exists cannot have started the worker.
+            # Reuse that preparation directory with the same request ID.
+            folder.mkdir(exist_ok=True)
+            sync_directory(self.root)
             if preview:
                 (folder / "preview.png").write_bytes(preview.read_bytes())
                 job["density"] = density
@@ -176,6 +194,11 @@ class Jobs:
                             ),
                         )
 
+                    # Persist the uncertainty boundary BEFORE any image bytes.
+                    # Only failures before this boundary are safe to resubmit.
+                    with self.lock:
+                        job["physical_write_started"] = True
+                        self._save(job)
                     session.print_raster(data, density, self.cancel, progress)
                     self._update(job, confirmed_idle=model == "p2")
                 elif job["kind"] == "feed":
@@ -209,7 +232,11 @@ class Jobs:
                     }[job["kind"]],
                 )
         except PrintCancelled as error:
-            self._update(job, state="cancelled", message=str(error))
+            self._update(
+                job,
+                state="interrupted" if self.shutting_down else "cancelled",
+                message=str(error),
+            )
         except Exception as error:
             message = str(error)
             if isinstance(error, (ConnectionError, TimeoutError)):
@@ -241,7 +268,9 @@ class Jobs:
                 self.active = None
 
     def shutdown(self) -> None:
-        self.cancel.set()
+        with self.lock:
+            self.shutting_down = True
+            self.cancel.set()
         if self.thread:
             self.thread.join(timeout=5)
         if not self.thread or not self.thread.is_alive():
