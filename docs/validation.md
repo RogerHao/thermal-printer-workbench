@@ -32,7 +32,7 @@ partial-write failures without replay, cancellation, idempotent requests, previe
 binding, local request guards and restart behavior. Mocked tests do not prove
 Bluetooth radio or physical fault behavior. CI never accesses a printer.
 
-## Before public v0.1.0 publication
+## Before tagging v0.1.0
 
 - [x] Install and build from a fresh clone on the existing macOS host without copying runtime state.
 - [ ] Verify installation and first Bluetooth permission flow on another Mac/user environment.
@@ -42,7 +42,7 @@ Bluetooth radio or physical fault behavior. CI never accesses a printer.
 - [x] Exercise a representative longer print and document the tested size (1200 rows).
 - [x] Review source/history, licenses, links, English UI and privacy exclusions.
 - [x] Verify CI on the acceptance PR head; recheck the exact publication commit before release.
-- [ ] Obtain explicit approval before making the repository public or publishing a tag/release.
+- [ ] Obtain explicit approval before publishing a tag or GitHub release.
 
 Record hardware acceptance against a commit and fixture dimensions, separately
 from protocol replies. If a gate is not exercised, keep it visibly open. Do not
