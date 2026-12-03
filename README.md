@@ -8,38 +8,48 @@ Switching printers regenerates the preview at the correct width. Processing and
 job history stay on your computer. Printing does not require an AI service,
 REA, a vendor app, an account or an internet connection after installation.
 
-**v0.1.0 release candidate — not yet published.** This is a source-based macOS
-application. Linux/Jetson, Windows, BLE printing and other model variants are not
-supported in this release.
+**v0.1.0 release candidate.** Run from source on macOS. Physical testing covers
+Apple silicon Macs and the printer variants listed below.
 
 ![English workbench with a synthetic L2 preview](docs/assets/workbench.jpg)
 
 ## Quick start
 
-Install [Homebrew](https://brew.sh/) if needed, then:
+Open Terminal. If Xcode Command Line Tools are missing, run
+`xcode-select --install` and wait for the installation to finish. Install
+[Homebrew](https://brew.sh/) if needed and follow its terminal setup instructions.
+Then run:
 
 ```sh
-xcode-select --install
 brew install uv lzo
-
-git clone <repository-url> thermal-printer-workbench
+git clone https://github.com/RogerHao/thermal-printer-workbench.git
 cd thermal-printer-workbench
-scripts/doctor
-scripts/printer-web
+scripts/doctor && scripts/printer-web
 ```
 
-Skip `xcode-select --install` if Command Line Tools are already installed.
+You can also [download the source ZIP](https://github.com/RogerHao/thermal-printer-workbench/archive/refs/heads/main.zip)
+without a GitHub account. Extract it, type `cd` followed by a space in Terminal,
+drag the extracted folder into the Terminal window and press Return. Install the
+same dependencies and run `scripts/doctor && scripts/printer-web` from that folder.
+
 The launcher builds the Swift/C helpers and installs locked Python 3.13 runtime
 packages through uv. Node.js is needed only for development checks.
-Open **http://127.0.0.1:8766**. Stop the service with Ctrl+C.
+Open [the workbench](http://127.0.0.1:8766) on the same Mac. Keep Terminal open
+while printing. Use Control+C to stop the service. After initial installation,
+start it again from the same folder with `scripts/printer-web`.
 
-1. Turn on the printer, load paper, close the cover and disconnect other apps.
-2. Allow Bluetooth access for the terminal/app that launched the workbench in
-   **System Settings → Privacy & Security → Bluetooth**.
-3. Open **Printer settings**, scan, select the device and click **Check connection**.
-   A scan takes about 40 seconds. A fresh installation has no saved devices.
-4. Enter text or choose a JPG, PNG or WebP image. Check the preview, then print.
-5. Inspect the paper. L2 reports **sent**, not a verified print-completion event.
+1. Turn on the printer, load paper, close the cover and disconnect any Mac or
+   phone app already using it. Keep the printer within Bluetooth range of your Mac.
+2. Open **Printer settings** and click **Scan for printers**. Allow Bluetooth
+   access for Terminal if macOS asks. A scan takes about 40 seconds.
+3. Select your printer (for example, `Paperang_P2`) and click **Check connection**.
+   If the printer is missing, check **System Settings → Privacy & Security →
+   Bluetooth** for Terminal access and scan again.
+4. Print a short text sample. Then use **Image** to upload
+   `docs/assets/paperang-test.png` from your checkout or
+   [download the test image](docs/assets/paperang-test.png). Check the preview
+   and print. Confirm the bottom `END` line is visible on the paper.
+   The L2 **sent** status requires a paper check too.
 
 See [usage and troubleshooting](docs/usage.md) for fonts, alternate ports,
 quality settings, cancellation and recovery.
